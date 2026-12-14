@@ -1,0 +1,144 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  OWNER
+  ADMIN
+}
+
+enum MemberStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum AttendanceStatus {
+  HADIR
+  IZIN
+  SAKIT
+  ALFA
+}
+
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  passwordHash String
+  role         Role     @default(ADMIN)
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  createdActivities Activity[]        @relation("ActivityCreator")
+  attendances       Attendance[]      @relation("AttendanceRecorder")
+  cashTransactions  CashTransaction[] @relation("CashRecorder")
+  expenses          Expense[]         @relation("ExpenseRecorder")
+
+  @@map("users")
+}
+
+model Member {
+  id         String       @id @default(cuid())
+  fullName   String
+  gradeClass String
+  squad      String
+  status     MemberStatus @default(ACTIVE)
+  createdAt  DateTime     @default(now())
+  updatedAt  DateTime     @updatedAt
+
+  attendances      Attendance[]
+  cashTransactions CashTransaction[]
+
+  @@index([status])
+  @@index([squad])
+  @@map("members")
+}
+
+model Activity {
+  id          String   @id @default(cuid())
+  name        String
+  date        DateTime
+  notes       String?
+  createdById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  createdBy        User?             @relation("ActivityCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  attendances      Attendance[]
+  cashTransactions CashTransaction[]
+
+  @@index([date])
+  @@map("activities")
+}
+
+model Attendance {
+  id           String           @id @default(cuid())
+  activityId   String
+  memberId     String
+  status       AttendanceStatus
+  notes        String?
+  recordedById String
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+
+  activity   Activity @relation(fields: [activityId], references: [id], onDelete: Cascade)
+  member     Member   @relation(fields: [memberId], references: [id], onDelete: Restrict)
+  recordedBy User     @relation("AttendanceRecorder", fields: [recordedById], references: [id], onDelete: Restrict)
+
+  @@unique([activityId, memberId])
+  @@index([memberId])
+  @@map("attendances")
+}
+
+model CashTransaction {
+  id           String   @id @default(cuid())
+  memberId     String
+  activityId   String?
+  amount       Int
+  date         DateTime @default(now())
+  notes        String?
+  recordedById String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  member     Member    @relation(fields: [memberId], references: [id], onDelete: Restrict)
+  activity   Activity? @relation(fields: [activityId], references: [id], onDelete: SetNull)
+  recordedBy User      @relation("CashRecorder", fields: [recordedById], references: [id], onDelete: Restrict)
+
+  @@index([memberId])
+  @@index([activityId])
+  @@index([date])
+  @@map("cash_transactions")
+}
+
+model Expense {
+  id           String   @id @default(cuid())
+  date         DateTime
+  description  String
+  category     String
+  amount       Int
+  recordedById String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  recordedBy User @relation("ExpenseRecorder", fields: [recordedById], references: [id], onDelete: Restrict)
+
+  @@index([date])
+  @@index([category])
+  @@map("expenses")
+}
+
+model AppSetting {
+  id                 String   @id @default("default")
+  organizationName   String   @default("Gugus Depan Pramuka")
+  defaultCashAmount  Int      @default(2000)
+  initialCashBalance Int      @default(0)
+  updatedAt          DateTime @updatedAt
+
+  @@map("app_settings")
+}
